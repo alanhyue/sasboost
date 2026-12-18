@@ -1,0 +1,170 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3          proc format;
+4          	picture bignum low-high='000,000,000,009';
+5          run;
+NOTE: Format BIGNUM has been output.
+NOTE: PROCEDURE FORMAT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+6
+7          %macro rm(dataset);
+8          	/* Remove a dataset.
+9          	This is a shortcut for proc delete.
+10         	*/
+11         	proc delete lib=work data=&dataset.;run;
+12         %mend;
+13
+14         %macro raise(s);
+15         	/* Write an error message to the log and stop executing
+16         	submitted SAS code. */
+17         	%put ERROR: &s.;
+18         	* stop executing SAS code;
+19         	%abort cancel;
+20         %mend;
+21
+22         %macro peek(din, n);
+23         	%default_to(n, 10);
+24         	proc print data=&din. (obs=&n.);run;
+25         %mend;
+26         %macro p(din, n);
+27         	%default_to(din, &__with__.)
+28         	%peek(&din., n=&n.);
+29         %mend;
+30
+31         %macro ismissing(param);
+32           %sysevalf(%superq(param)=,boolean)
+33         %mend ismissing;
+34
+35         %macro default_to(mvar, value);
+36         	%if %ismissing(&&&mvar..) %then %let &mvar. = &value.;
+37         %mend;
+38
+39         %macro freq(data, tables, order);
+40         	%default_to(data, &__with__.)
+41         	%default_to(order, freq);
+42         	proc freq data=&data. order=&order.;
+43         		table &tables.
+44         			/ list missing;
+45         		run;
+46         %mend;
+47
+48         %macro levels(din, key, n=10);
+49         	proc sql;
+50         		create table __tmp as
+51         		select &key.
+52         				, count(*) as N
+53         		from &din.
+54         		group by &key.
+55         		order by n desc
+56         		;
+57         		create table __tmp2 as
+58         		select &key., n
+59         				, n / sum(n) * 100 as pct format=3.0
+60         		from __tmp
+61         		;quit;
+62         	%peek(__tmp2, n=&n.);
+63         	%rm(__tmp);
+64         	%rm(__tmp2);
+65         %mend;
+66
+67         %macro missing(din, var);
+68         	title "Missing Values of &din. -> &var.";
+69         	proc sql;
+70         		create table _tot as
+71         		select count(*) as Total
+72         		from &din.
+73         		;
+74         		create table _notmissing as
+75         		select count(*) as Not_Missing
+76         		from &din.
+77         		where not missing(&var.)
+78         		;
+79         		select a.Total format=bignum.
+80         			, b.Not_Missing format=bignum.
+81         			, (a.Total - b.Not_Missing) as Missing format=bignum.
+82         		from _tot as a , _notmissing as b
+83         		;quit;
+84         	title;
+85         	%rm(_tot); %rm(_notmissing);
+86         %mend;
+87
+88         data customer;
+89         	input cust_id segment $ aum;
+90         	datalines;
+98         ;
+99         run;
+
+NOTE: The data set WORK.CUSTOMER has 7 observations and 3 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+100        %freq(customer, segment);
+NOTE: There were 7 observations read from the data set WORK.CUSTOMER.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+101        %levels(customer, segment, n=5);
+NOTE: Table WORK.__TMP created, with 3 rows and 2 columns.
+NOTE: The query requires remerging summary statistics back with the original data.
+NOTE: Table WORK.__TMP2 created, with 3 rows and 3 columns.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.04 seconds
+      cpu time            0.04 seconds
+      
+
+
+NOTE: There were 3 observations read from the data set WORK.__TMP2.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: Deleting WORK.__TMP (memtype=DATA).
+NOTE: PROCEDURE DELETE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: Deleting WORK.__TMP2 (memtype=DATA).
+NOTE: PROCEDURE DELETE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+102        %missing(customer, aum);
+NOTE: Table WORK._TOT created, with 1 rows and 1 columns.
+NOTE: Table WORK._NOTMISSING created, with 1 rows and 1 columns.
+NOTE: The execution of this query involves performing one or more Cartesian product joins that can not be optimized.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.07 seconds
+      cpu time            0.07 seconds
+      
+
+NOTE: Deleting WORK._TOT (memtype=DATA).
+NOTE: PROCEDURE DELETE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: Deleting WORK._NOTMISSING (memtype=DATA).
+NOTE: PROCEDURE DELETE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+103        %p(customer, 3);
+
+NOTE: There were 3 observations read from the data set WORK.CUSTOMER.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

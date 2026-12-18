@@ -1,0 +1,17 @@
+                                                   The Jenner System               03:31 Friday, December 18, 2026     1
+
+                                                    cust_
+                                             Obs     id      market    amt
+
+                                              1       A        hk       22
+                                              2       B        hk       10
+                                              3       B        sg        3
+
+                                                   The Jenner System               03:31 Friday, December 18, 2026     2
+
+                                            cust_      amt_       amt_       amt_
+                                     Obs     id      hk_bond    hk_fund    sg_bond
+
+                                      1       A         15          7         .
+                                      2       B          .         10         3
+
