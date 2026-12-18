@@ -1,0 +1,140 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          %macro raise(s);
+5          	/* Write an error message to the log and stop executing
+6          	submitted SAS code. */
+7          	%put ERROR: &s.;
+8          	* stop executing SAS code;
+9          	%abort cancel;
+10         %mend;
+11
+12         %macro plus(tovar, __n);
+13             /* Equivalent to &tovar. += &n. */
+14             %let &tovar.=%eval(&&&tovar..+&__n.);
+15         %mend;
+16
+17         %macro mod(value, __n);
+18         	/* Equivalent to mod(10,3) -> 1 */
+19         	%sysfunc(mod(&value., &__n.))
+20         %mend;
+21
+22         %macro move_yymm(yymm, n, tovar);
+23         	/* Move from `yymm` by `n` months, store results in `tovar`.
+24
+25         	Implemented purely in macro so it can be invoked anywhere in
+26         	the SAS program.
+27
+28         	Example
+29         	=======
+30         	%local newyymm;
+31         	%move_yymm(1801,-2, newyymm);
+32         	%put &newyymm.; => 1711
+33         	*/
+34         	%local yymm n i cur mod;
+35         	%let cur = &yymm.;
+36         	%if &n. > 0 %then %do;
+37         		%do i=1 %to &n;
+38         			%let cur = %eval(&cur.+1);
+39         			%let mod = %sysfunc(mod(&cur.,100));
+40         			%if &mod.>12 %then %do;
+41         				%let cur = %eval(&cur. + 88);
+42         			%end;
+43         		%end;
+44         	%end;
+45         	%else %do;
+46         		%let n = %eval(-&n.);
+47         		%do i=1 %to &n;
+48         			%let cur = %eval(&cur.-1);
+49         			%let mod = %sysfunc(mod(&cur.,100));
+50         			%if &mod.=0 %then %do;
+51         				%let cur = %eval(&cur. - 88);
+52         			%end;
+53         		%end;
+54         	%end;
+55         	%let &tovar.=&cur.;
+56         %mend;
+57
+58
+59         %macro loopfunc_yymm(func, start, end);
+60         	/* Example
+61         	%loopfunc_yymm(print, 1710, 1801);
+62         	>>> %print(1710);
+63         		%print(1711);
+64         		%print(1712);
+65         		%print(1801);
+66         	*/
+67         	%local func start end _tempyymm _nextyymm;
+68         	%let _tempyymm = &start.;
+69         	%do %while (&_tempyymm. <= &end.);
+70         		%&func.(&_tempyymm.);
+71         		%move_yymm(&_tempyymm., 1, _nextyymm);
+72         		%let _tempyymm = &_nextyymm.;
+73         	%end;
+74         %mend;
+75
+76         %macro diff_yymm(__start, __end, tovar);
+77         	/*Returns number of months between the start and end, both
+78         	in yymm format.
+79
+80         	Example
+81         	=======
+82         	%local diff;
+83         	%diff_yymm(1802,1710, diff);
+84         	%put &diff.; => -4
+85         	*/
+86             %local step n;
+87             %if &__start. <= &__end. %then %do;
+88                 %let step=1;
+89             %end;
+90             %else %do;
+91                 %let step=-1;
+92             %end;
+93
+94             %let n=0;
+95             %do %while (&__start. ne &__end.);
+96                 %let n=%eval(&n.+&step.);
+97                 %move_yymm(&__start., &step., __start);
+98             %end;
+99             %let &tovar.=&n.;
+100        %mend;
+101
+102
+103        %macro assertEQ(valueA, valueB, msg);
+104            %if &valueA. = &valueB. %then %do;
+105                * pass;
+106            %end;
+107            %else %do;
+108                %raise([AssertionError] &msg.);
+109            %end;
+110        %mend;
+111
+112
+113        %let a=;
+114        %move_yymm(1510, 3, a);
+115        %put NEWYYMM=&a.;
+NEWYYMM=1601
+116        %move_yymm(1904, -12, a);
+117        %put NEWYYMM=&a.;
+NEWYYMM=1804
+118        %let d=;
+119        %diff_yymm(1411, 1711, d);
+120        %put MONTHS=&d.;
+MONTHS=36
+121        %diff_yymm(1411, 1312, d);
+122        %put MONTHS=&d.;
+MONTHS=-11
+123        %put MOD=%mod(517,10);
+124        %let x=7;
+125        %plus(x, 51);
+MOD=7
+126        %assertEQ(&x., 58, %nrstr(%plus failed.));
+127        %put X=&x.;
+X=58
+128        %macro showyymm(yymm); %put MONTH=&yymm.; %mend;
+129        %loopfunc_yymm(showyymm, 1711, 1802);
+MONTH=1711
+MONTH=1712
+MONTH=1801
+MONTH=1802

@@ -1,0 +1,19 @@
+{
+  "_captured_at": "2026-12-18T03:31:39.949120Z",
+  "_captured_run_id": "r_0aa44f0503fb48bc9eeef85b6cb857af",
+  "status": "ok",
+  "exit_code": 0,
+  "log_contains": [
+    "NOTE: The data set WORK.CUSTOMER has 6 observations and 2 variables.",
+    "NOTE: The data set WORK.REVENUE has 5 observations and 2 variables.",
+    "NOTE: The data set WORK.MERGED has 7 observations and 6 variables."
+  ],
+  "log_does_not_contain": [
+    "\nERROR:",
+    "[JENNER-ERROR"
+  ],
+  "diagnostics": {
+    "parse_warnings": [],
+    "runtime_warnings": []
+  }
+}

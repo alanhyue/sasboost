@@ -1,0 +1,7 @@
+{
+  "bundle": "t001_macro_yymm_calendar",
+  "source_file": "sasboost release 20201108.sas",
+  "source_blob_sha": "c727d16169b5c89598bd992e34c0671c234f9e51",
+  "source_commit": "22370fbe9cba6c612c40f59ce962ae077cec7514",
+  "notes": "Calls move_yymm, diff_yymm, loopfunc_yymm, mod, plus and assertEQ (yymm month arithmetic macros) with literal arguments; no data needed."
+}

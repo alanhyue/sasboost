@@ -1,0 +1,269 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3          /* site format used by the library's merge statistics */
+4          proc format;
+5          	picture bignum low-high='000,000,000,009';
+6          run;
+NOTE: Format BIGNUM has been output.
+NOTE: PROCEDURE FORMAT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+7
+8          %macro rm(dataset);
+9          	/* Remove a dataset.
+10         	This is a shortcut for proc delete.
+11         	*/
+12         	proc delete lib=work data=&dataset.;run;
+13         %mend;
+14
+15         %macro raise(s);
+16         	/* Write an error message to the log and stop executing
+17         	submitted SAS code. */
+18         	%put ERROR: &s.;
+19         	* stop executing SAS code;
+20         	%abort cancel;
+21         %mend;
+22
+23         %macro nobs(dsn, tovar);
+24         	/* Get the number of observations in a dataset.
+25         	https://communities.sas.com/t5/SAS-Communities-Library/Determining-the-number-of-observations-in-a-SAS-data-set/ta-p/475174
+26         	*/
+27         	%local __nobs __dsnid;
+28         	%let __nobs=.;
+29
+30         	%* Open the data set of interest;
+31         	%let __dsnid = %sysfunc(open(&dsn));
+32
+33         	%* If the open was successful get the;
+34         	%* number of observations and CLOSE &dsn;
+35         	%if &__dsnid %then %do;
+36         		%let __nobs=%sysfunc(attrn(&__dsnid,nlobs));
+37         		%let rc  =%sysfunc(close(&__dsnid));
+38         	%end;
+39         	%else %do;
+40         		%raise(Unable to open &dsn - %sysfunc(sysmsg()));
+41         	%end;
+42
+43         	%let &tovar. = &__nobs.;
+44         %mend nobs;
+45         * =================================;
+46
+47         %macro ismissing(param);
+48           %sysevalf(%superq(param)=,boolean)
+49         %mend ismissing;
+50
+51         %macro default_to(mvar, value);
+52         	%if %ismissing(&&&mvar..) %then %let &mvar. = &value.;
+53         %mend;
+54
+55         %macro prxchange(pat, n, str);
+56         	/* Apply the regex on the string and return the result.
+57         	Example
+58         	=======
+59         	%put %prxchange(s/a/xxx/, -1, halo); --> hxxxlo
+60
+61         	Parameters
+62         	==========
+63         	pat : perl-regular-expression.
+64         		No quotation mark.
+65         	n : int.
+66         		Number of occurances to replace. -1 to replace all occurances.
+67         	str : string.
+68         		String to apply regex. No quotation mark.
+69
+70         	Returns
+71         	=======
+72         	Result string.
+73         	*/
+74         	%sysfunc(PRXCHANGE(&pat., &n., &str.))
+75         %mend;
+76
+77         %macro merge(master, joiner, key, out, title=1, cond=(ina or inb));
+78         	/* Merge data sets; Report Merge statistics.
+79
+80         	cond=(ina or inb ) => full  join
+81         	cond=(ina        ) => left  join
+82         	cond=(inb        ) => right join
+83         	cond=(ina and inb) => inner join
+84         	*/
+85         	%put invoking mymerge function...;
+86         	%put master table ---> &master;
+87         	%put joiner table ---> &joiner;
+88         	%put output table ---> &out;
+89         	data &out.;
+90         		merge &master. (in=ina)
+91         			&joiner. (in=inb)
+92         			;
+93         		by &key;
+94         		if &cond.;
+95         		_ina=.;
+96         		_inb=.;
+97         		_inboth=.;
+98         		if ina then _ina=1;
+99         		if inb then _inb=1;
+100        		if ina and inb then _inboth=1;
+101        	run;
+102
+103        	%if &title.=1 %then %do;
+104        		title "Merge";
+105        		title2 "&cond.";
+106        		title3 "&master. + &joiner. (&key.) -> &out.";
+107        	%end;
+108
+109        	proc sql;
+110        		select (select count(*) from &master.) as obs_in_master format bignum.,
+111        			(select count(*) from &joiner.) as obs_in_joiner format bignum.,
+112        			sum(_ina) as left_matched format bignum.,
+113        			count(_inboth) as both_matched format bignum.,
+114        			sum(_inb) as right_matched format bignum.,
+115        			count(*) as obs_in_result format bignum.,
+116        			count(_inboth) / calculated obs_in_master as pct_master_matched format percent10.1,
+117        			count(_inboth) / calculated obs_in_joiner as pct_joiner_matched format percent10.1
+118        		from &out.
+119        		;quit;
+120        	%if &title.=1 %then %do;
+121        		title;
+122        		title2;
+123        		title3;
+124        	%end;
+125        %mend;
+126
+127        %macro dups(din, keys, title=1);
+128        	/* Print statistics of duplicates on *keys*. Multiple keys are separated by comma.*/
+129        	%if &title.=1 %then %do;
+130        		title3 "Dups on &din (&keys)";
+131        	%end;
+132        	proc sql;
+133        		create table _dupcount as
+134        		select &keys., count(*)-1 as N
+135        		from &din
+136        		group by &keys.
+137        		;
+138        		select 	sum(N) + count(*) as num_obs format bignum.,
+139        			count(*) as num_levels format bignum.,
+140        			(select count(*) from _dupcount where N=0) / calculated num_levels as pct_unique_level format percent10.1,
+141        			sum(N) as total_dups format bignum.,
+142        			calculated total_dups / calculated num_obs as pct_dup format percent10.1,
+143        			calculated total_dups / (calculated num_levels * (1-calculated pct_unique_level)) as avg_dup_cnt
+144        		from _dupcount
+145        		;quit;
+146
+147        	%if &title.=1 %then %do;
+148        	title3;
+149        	%end;
+150        %mend;
+151
+152        %macro checkmerge(master, joiner, key, out, cond=(ina or inb), sort=0);
+153        	/* Report duplicated keys in both `master` and `joiner` data; Merge the data;
+154        	and Report Merged Statistics. */
+155        	%local key keycomma;
+156        	%let keycomma = %prxchange(%nrstr(s/\s+/, /), -1, &key.);
+157
+158        	%if &sort. = 1 %then %do;
+159        		proc sort data=&master.; by &key.;run;
+160        		proc sort data=&joiner.; by &key.;run;
+161        	%end;
+162
+163        	title "CheckMerge";
+164        	title2 "type: &cond.";
+165        	title3 "&master. + &joiner. (&key.) -> &out.";
+166        	title4 "Dups on &master.";
+167        	%dups(&master., %bquote(&keycomma.), title=0);
+168        	title;
+169        	title2;
+170        	title3;
+171        	title4 "Dups on &joiner.";
+172
+173        	%dups(&joiner., %bquote(&keycomma.), title=0);
+174        	title4 "Merged to &out.";
+175        	%merge(&master., &joiner., &key, &out, title=0, cond=&cond.);
+176        	title4;
+177        %mend;
+178
+179        data customer;
+180        	input cust_id segment $;
+181        	datalines;
+188        ;
+189        run;
+
+NOTE: The data set WORK.CUSTOMER has 6 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+190        data revenue;
+191        	input cust_id revenue;
+192        	datalines;
+198        ;
+199        run;
+
+NOTE: The data set WORK.REVENUE has 5 observations and 2 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+200        %checkmerge(customer, revenue, cust_id, merged, cond=(ina), sort=1);
+NOTE: There were 6 observations read from the data set WORK.CUSTOMER.
+NOTE: The data set WORK.CUSTOMER has 6 observations and 2 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: There were 5 observations read from the data set WORK.REVENUE.
+NOTE: The data set WORK.REVENUE has 5 observations and 2 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: Table WORK._DUPCOUNT created, with 6 rows and 2 columns.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.03 seconds
+      cpu time            0.03 seconds
+      
+
+NOTE: Table WORK._DUPCOUNT created, with 4 rows and 2 columns.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+
+invoking mymerge function...
+master table ---> customer
+joiner table ---> revenue
+output table ---> merged
+
+NOTE: There were 6 observations read from the data set WORK.CUSTOMER.
+NOTE: There were 5 observations read from the data set WORK.REVENUE.
+NOTE: The data set WORK.MERGED has 7 observations and 6 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+
+201        proc print data=merged; run;
+
+NOTE: There were 7 observations read from the data set WORK.MERGED.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+202        %dups(revenue, cust_id);
+NOTE: Table WORK._DUPCOUNT created, with 4 rows and 2 columns.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+

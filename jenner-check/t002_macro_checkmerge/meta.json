@@ -1,0 +1,7 @@
+{
+  "bundle": "t002_macro_checkmerge",
+  "source_file": "sasboost release 20201108.sas",
+  "source_blob_sha": "c727d16169b5c89598bd992e34c0671c234f9e51",
+  "source_commit": "22370fbe9cba6c612c40f59ce962ae077cec7514",
+  "notes": "Calls checkmerge (dups, merge) on two small inline customer/revenue tables; the site format bignum used by the library is defined in autoexec.sas."
+}

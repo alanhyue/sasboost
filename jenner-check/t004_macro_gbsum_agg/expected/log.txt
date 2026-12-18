@@ -1,0 +1,172 @@
+1          /* cap input rows for the captured run */
+2          options obs=100;
+NOTE: Option OBS changed to 100.
+3
+4          %macro rm(dataset);
+5          	/* Remove a dataset.
+6          	This is a shortcut for proc delete.
+7          	*/
+8          	proc delete lib=work data=&dataset.;run;
+9          %mend;
+10
+11         %macro raise(s);
+12         	/* Write an error message to the log and stop executing
+13         	submitted SAS code. */
+14         	%put ERROR: &s.;
+15         	* stop executing SAS code;
+16         	%abort cancel;
+17         %mend;
+18
+19         %macro ismissing(param);
+20           %sysevalf(%superq(param)=,boolean)
+21         %mend ismissing;
+22
+23         %macro default_to(mvar, value);
+24         	%if %ismissing(&&&mvar..) %then %let &mvar. = &value.;
+25         %mend;
+26
+27         %macro sort(data, by, nodupkey, out);
+28         	%local data_stmt dup_stmt out_stmt;
+29         	%default_to(nodupkey, 1);
+30         	%let data_stmt=;
+31         	%if %ismissing(&data.) %then %do;
+32         		%let data_stmt=;
+33         	%end;%else %do;
+34         		%let data_stmt=%str(data=&data.);
+35         	%end;
+36         	%let dup_stmt = nodupkey ;
+37         	%if &nodupkey. = 0 %then %do;
+38         		%let dup_stmt =;
+39         	%end;
+40         	%let out_stmt = %str(out=&out.) ;
+41         	%if %ismissing(&out.) %then %do;
+42         		%let out_stmt = ;
+43         	%end;
+44         	proc sort &data_stmt. &dup_stmt. &out_stmt.; by &by.;
+45         %mend;
+46
+47         %macro gbsum(din, by, value, dout);
+48             %local bycomma;
+49             %let bycomma = %prxchange(%nrstr(s/\s+/, /), -1, &by.);
+50             proc sql;
+51                 create table &dout. as
+52                 select	&bycomma.
+53                     , sum(&value.) as &value.
+54                 from	&din.
+55                 group by &bycomma.
+56                 ;quit;
+57         %mend;
+58
+59         %macro agg(din, index, by, value, dout);
+60             %local bycomma;
+61             %gbsum(&din., &index. &by., &value., __tmp_);
+62             %let bycomma = %prxchange(%nrstr(s/\s+/, /), -1, &by.);
+63             data __tmp_;
+64                 set __tmp_;
+65                 cat = catx('_', &bycomma.);
+66                 run;
+67             %sort(__tmp_, &index., nodupkey=0);
+68             %unstack(__tmp_, &index., cat, &value., dout=&dout.);
+69             %rm(__tmp_);
+70         %mend;
+71
+72
+73         %macro prxchange(pat, n, str);
+74         	/* Apply the regex on the string and return the result.
+75         	Example
+76         	=======
+77         	%put %prxchange(s/a/xxx/, -1, halo); --> hxxxlo
+78
+79         	Parameters
+80         	==========
+81         	pat : perl-regular-expression.
+82         		No quotation mark.
+83         	n : int.
+84         		Number of occurances to replace. -1 to replace all occurances.
+85         	str : string.
+86         		String to apply regex. No quotation mark.
+87
+88         	Returns
+89         	=======
+90         	Result string.
+91         	*/
+92         	%sysfunc(PRXCHANGE(&pat., &n., &str.))
+93         %mend;
+94
+95         %macro unstack(din, index, col, value, dout);
+96         	proc transpose data=&din. out=&dout.(drop=_NAME_) prefix=&value._;
+97         		id &col.;
+98         		by &index.;
+99         		var &value.;
+100        		run;
+101        %mend;
+102
+103        data sales;
+104        	input cust_id $ market $ item $ amt;
+105        	datalines;
+112        ;
+113        run;
+
+NOTE: The data set WORK.SALES has 6 observations and 4 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+114        %gbsum(sales, cust_id market, amt, sales_by_market);
+NOTE: Table WORK.SALES_BY_MARKET created, with 3 rows and 3 columns.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.02 seconds
+      cpu time            0.02 seconds
+      
+
+115        proc print data=sales_by_market; run;
+
+NOTE: There were 3 observations read from the data set WORK.SALES_BY_MARKET.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+116        %agg(sales, cust_id, market item, amt, wide);
+NOTE: Table WORK.__TMP_ created, with 4 rows and 4 columns.
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+
+NOTE: There were 4 observations read from the data set WORK.__TMP_.
+NOTE: The data set WORK.__TMP_ has 4 observations and 5 variables.
+NOTE: DATA statement used (Total process time):
+      real time           0.01 seconds
+      cpu time            0.01 seconds
+      
+
+NOTE: There were 4 observations read from the data set WORK.__TMP_.
+NOTE: The data set WORK.__TMP_ has 4 observations and 5 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: The data set WORK.WIDE has 2 observations and 4 variables.
+NOTE: PROCEDURE TRANSPOSE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+NOTE: Deleting WORK.__TMP_ (memtype=DATA).
+NOTE: PROCEDURE DELETE used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+
+117        proc print data=wide; run;
+
+NOTE: There were 2 observations read from the data set WORK.WIDE.
+NOTE: PROCEDURE PRINT used (Total process time):
+      real time           0.00 seconds
+      cpu time            0.00 seconds
+      
+

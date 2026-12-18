@@ -1,0 +1,7 @@
+{
+  "bundle": "t003_macro_freq_levels_missing",
+  "source_file": "sasboost release 20201108.sas",
+  "source_blob_sha": "c727d16169b5c89598bd992e34c0671c234f9e51",
+  "source_commit": "22370fbe9cba6c612c40f59ce962ae077cec7514",
+  "notes": "Calls freq, levels, missing and p on a small inline customer table; bignum format defined in autoexec.sas."
+}

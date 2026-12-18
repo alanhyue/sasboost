@@ -1,0 +1,46 @@
+                                                       CheckMerge                  03:31 Friday, December 18, 2026     1
+                                                      type: (ina)
+                                         customer + revenue (cust_id) -> merged
+                                                    Dups on customer
+
+        num_obs       num_levels  pct_unique_level       total_dups     pct_dup  avg_dup_cnt
+--------------------------------------------------------------------------------------------
+              6                6            100.0%                0        0.0%            .
+                                                                                   03:31 Friday, December 18, 2026     2
+
+
+                                                    Dups on revenue
+
+        num_obs       num_levels  pct_unique_level       total_dups     pct_dup  avg_dup_cnt
+--------------------------------------------------------------------------------------------
+              5                4             75.0%                1       20.0%            1
+                                                                                   03:31 Friday, December 18, 2026     3
+
+
+                                                    Merged to merged
+
+  obs_in_master    obs_in_joiner     left_matched     both_matched    right_matched    obs_in_result  pct_master_matched
+pct_joiner_matched
+------------------------------------------------------------------------------------------------------------------------
+              6                5                7                4                4                7               66.7%
+             80.0%
+                                                                                   03:31 Friday, December 18, 2026     4
+
+                                    cust_
+                             Obs      id     segment    revenue    _ina    _inb    _inboth
+
+                              1       1      Gold           .        1       .        .
+                              2       2      Silver       120        1       1        1
+                              3       3      Silver        80        1       1        1
+                              4       3      Silver        15        1       1        1
+                              5       4      Basic          .        1       .        .
+                              6       5      Basic         40        1       1        1
+                              7       6      Gold           .        1       .        .
+
+                                                                                   03:31 Friday, December 18, 2026     5
+
+                                               Dups on revenue (cust_id)
+
+        num_obs       num_levels  pct_unique_level       total_dups     pct_dup  avg_dup_cnt
+--------------------------------------------------------------------------------------------
+              5                4             75.0%                1       20.0%            1

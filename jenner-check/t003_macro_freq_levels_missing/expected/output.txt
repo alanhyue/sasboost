@@ -1,0 +1,32 @@
+                                                   The Jenner System               03:31 Friday, December 18, 2026     1
+
+                                                   The FREQ Procedure
+
+                                                                  Cumulative    Cumulative
+                              segment    Frequency     Percent     Frequency      Percent
+                              ------------------------------------------------------------
+                              Basic             3       42.86             3        42.86
+                              Gold              2       28.57             5        71.43
+                              Silver            2       28.57             7       100.00
+                                                   The Jenner System               03:31 Friday, December 18, 2026     2
+
+                                               Obs    segment    N    pct
+
+                                                1     Basic      3     43
+                                                2     Gold       2     29
+                                                3     Silver     2     29
+
+                                           Missing Values of customer -> aum       03:31 Friday, December 18, 2026     3
+
+          Total      Not_Missing          Missing
+-------------------------------------------------
+              7                6                1
+                                                                                   03:31 Friday, December 18, 2026     4
+
+                                                    cust_
+                                             Obs      id     segment    aum
+
+                                              1       1      Gold       900
+                                              2       2      Silver     400
+                                              3       3      Silver     350
+
